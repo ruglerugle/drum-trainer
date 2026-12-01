@@ -1218,7 +1218,23 @@ const playDrum = (id, t, vel = DEFAULT_VEL) => {
     src.onended = () => { openHats = openHats.filter((h) => h !== entry); };
   }
 };
-const click = (t, level) => tone(t, 'square', level === 2 ? 1600 : 1100, level === 2 ? 1500 : 1000, level === 0 ? 0.08 : level === 2 ? 0.3 : 0.2, 0.03, metroBus);
+// メトロノーム：耳に刺さらないよう、三角波を高音を削って短く鳴らす「コッ」という音（0 = 裏拍、1 = 拍、2 = 小節の頭）
+const click = (t, level) => {
+  const o = actx.createOscillator();
+  const f = actx.createBiquadFilter();
+  const g = actx.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(level === 2 ? 1250 : 900, t);
+  o.frequency.exponentialRampToValueAtTime(level === 2 ? 900 : 650, t + 0.03);
+  f.type = 'lowpass';
+  f.frequency.value = 2500;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(level === 0 ? 0.17 : level === 2 ? 0.5 : 0.32, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  o.connect(f).connect(g).connect(metroBus);
+  o.start(t);
+  o.stop(t + 0.07);
+};
 // AudioContext の時刻 → performance.now() の時刻への差（スピーカーから出る時刻に合わせる）
 const outputOffset = (ctx) => {
   const ts = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
