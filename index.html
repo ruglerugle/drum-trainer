@@ -665,7 +665,7 @@ body[data-mode="song"] .score-wrap { zoom: var(--song-zoom, 1); }
 <section id="playView" class="view" aria-label="練習">
   <div class="play">
     <div class="playbar">
-      <button type="button" class="icon" id="playClose" aria-label="ホームへ戻る">✕</button>
+      <button type="button" class="icon" id="playClose" aria-label="前の画面に戻る">✕</button>
       <div class="ttl"><b id="playTitle"></b><div class="prog" role="progressbar" aria-label="進み具合"><i id="playProg"></i></div></div>
       <div class="play-score" aria-live="off"><b id="playScore">–</b><small id="playSub"></small></div>
     </div>
@@ -2576,9 +2576,12 @@ const showNotice = (msg) => {
   noticeTimer = setTimeout(() => { el.hidden = true; }, 6000);
 };
 
+// ひとつ前の画面。練習の画面を閉じたら、入る前の画面とスクロールの位置に戻す（いきなりホームの上に戻さない）
+let backTo = { view: 'home', y: 0 };
 const showView = (v) => {
   if (!VIEWS.includes(v)) return;
   const prev = currentView();
+  if (v === 'play' && prev && prev !== 'play') backTo = { view: prev, y: window.scrollY };
   // 練習の画面を離れたら、演奏と楽器フラッシュの次の出題を止める
   if (prev === 'play' && v !== 'play') {
     cancelRun();
@@ -2828,7 +2831,14 @@ const initUI = () => {
   $('settingsBtn').addEventListener('click', () => $('settingsDlg').showModal());
   $('midiStatus').addEventListener('click', () => $('settingsDlg').showModal());
   $('helpBtn').addEventListener('click', () => $('helpDlg').showModal());
-  $('playClose').addEventListener('click', () => showView('home'));
+  const goBack = () => {
+    const { view, y } = backTo;
+    showView(view);
+    window.scrollTo(0, y);
+    // 画面を描き直したあと、studio.js が道の一覧をたたむので、たたみ終わってからもう一度合わせる
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  };
+  $('playClose').addEventListener('click', goBack);
   showView('home');
   if (needsOnboarding()) $('obDlg').showModal();
 };
