@@ -21,7 +21,9 @@
 <script src="assess.js?v=1"></script>
 <script src="studio.js?v=1"></script>
 <script src="mixer.js?v=5"></script>
-<script src="demo.js?v=1"></script>
+<script src="demo.js?v=2"></script>
+<script src="flow.js?v=4"></script>
+<script src="follow.js?v=1"></script>
 <style>
 /* ---- デザインの基本（色・文字・角の丸み）：読譜トレーナーと同じ作り。ドラムは赤橙が基調 ---- */
 :root {
@@ -316,6 +318,7 @@ body[data-mode="flash"] .score-wrap { max-width: 340px; padding-bottom: 6px; }
 body[data-mode="flash"] #score { max-width: 260px; margin: 0 auto; min-height: 0; }
 body[data-mode="flash"] #score svg { width: 100%; height: auto; }
 .overlay { position: absolute; inset: 10px 12px 0; pointer-events: none; }
+.overlay.flow { left: 86px; overflow: hidden; } /* 左に固定した記号（74px）の分 */
 .playhead { position: absolute; width: 3px; margin-left: -1.5px; background: rgba(217, 72, 28, .75); box-shadow: 0 0 10px rgba(217, 72, 28, .55); border-radius: 2px; }
 .extra-mark { position: absolute; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--ng); }
 .legend-dots { display: flex; gap: 14px; justify-content: center; font-size: .78rem; color: var(--play-muted); }
@@ -517,14 +520,11 @@ button.gold:active:not(:disabled) { box-shadow: 0 0 0 var(--gold-dark); }
 }
 /* 練習の画面：楽譜とパッドを、スクロールせずに一画面に収める（#5）。
    パッドを楽譜・スタートのすぐ下に並べ替え（前・次の切り替えや説明はパッドの下へ）、
-   高さが足りないときは見出し・説明などの飾りを先に縮め、楽譜とパッドは読める・押せる大きさを保つ。
-   曲の楽譜（2段）は、高さが足りないときだけ楽譜の枠ごと縮める（再生位置の線も一緒に縮むので位置はずれない） */
+   高さが足りないときは見出し・説明などの飾りを先に縮め、楽譜とパッドは読める・押せる大きさを保つ */
 .stage > .pads { order: 1; }
 .stage > #lapLine, .stage > #tmeter, .stage > .controls.only-pattern, .stage > .controls.only-song,
 .stage > #songMixerBox, .stage > .kb-note { order: 2; }
-body[data-mode="song"] .score-wrap { zoom: var(--song-zoom, 1); }
 @media (max-height: 800px) {
-  body { --song-zoom: .8; }
   .play { padding-top: 4px; padding-bottom: 16px; }
   .playbar { padding: 0 0 6px; }
   .stage { gap: 6px; }
@@ -540,7 +540,6 @@ body[data-mode="song"] .score-wrap { zoom: var(--song-zoom, 1); }
 }
 /* スマートフォンの縦：パッドを少し小さく（1つ 50px 前後）、曲の楽譜をもう少し縮める */
 @media (max-height: 800px) and (max-width: 599px) {
-  body { --song-zoom: .62; }
   .pads { max-width: 310px; }
   button.pad { font-size: .66rem; }
   /* 説明は1行目（題名・記録）だけにする */
@@ -573,7 +572,6 @@ body[data-mode="song"] .score-wrap { zoom: var(--song-zoom, 1); }
   button.pad kbd { display: none; }
 }
 @media (max-height: 520px) and (min-width: 600px) {
-  body { --song-zoom: .58; }
   .playbar .ttl b { font-size: .9rem; }
   .play-score b { font-size: 1.1rem; }
   .playbar button.icon { width: 34px; height: 34px; }
@@ -1307,23 +1305,37 @@ let geom = null; // { bars: Map(何小節目 → { timeline: [[slot, x]], top, b
 const ROW_H = 150;
 
 // bars: [{ p: 1小節のパターン, abs: 演奏の中で何小節目か, pos: 置く位置（省略時は並び順）}] を、1段に perRow 小節ずつ並べて描く
-const drawBars = (bars, colorOf, perRow, timeAt, labelAt = () => null, m = meterOf()) => {
+// 曲（flow）は、横に長い1段で描いて左へ流す。音部記号と拍子は左に固定する
+const FLOW_BAR_W = 290;
+const FLOW_HEAD_W = 74;
+const drawBars = (bars, colorOf, flow, labelAt = () => null, m = meterOf()) => {
   const el = $('score');
-  el.innerHTML = '';
-  const w = Math.max(320, Math.floor(el.clientWidth));
-  const renderer = new VF.Renderer(el, VF.Renderer.Backends.SVG);
-  const posOf = (b, i) => b.pos ?? i;
-  renderer.resize(w, (Math.floor(Math.max(...bars.map(posOf)) / perRow) + 1) * ROW_H);
+  // 描き直しても、見ている場所が変わらないようにする
+  const keep = flow && geom?.view?.isConnected ? geom.x0 + geom.view.scrollLeft : null;
+  let host = el;
+  let f = null;
+  if (flow) {
+    f = Follow.mount(el);
+    host = f.track;
+    const r = new VF.Renderer(f.fixed, VF.Renderer.Backends.SVG);
+    r.resize(FLOW_HEAD_W, ROW_H);
+    const head = new VF.Stave(4, 24, FLOW_HEAD_W);
+    head.addClef('percussion').addTimeSignature(m.sig);
+    head.setEndBarType(VF.Barline.type.NONE);
+    head.setContext(r.getContext()).draw();
+  } else el.innerHTML = '';
+  const bw = flow ? FLOW_BAR_W : Math.max(320, Math.floor(el.clientWidth)) - 10;
+  const w = bw * bars.length + (flow ? 2 : 10);
+  const renderer = new VF.Renderer(host, VF.Renderer.Backends.SVG);
+  renderer.resize(w, ROW_H);
   const ctx = renderer.getContext();
-  const bw = (w - 10) / perRow;
-  geom = { bars: new Map() };
+  if (f) f.track.style.width = `${w}px`;
+  geom = { bars: new Map(), view: f?.view ?? null, x0: flow ? bars[0].abs * bw : 0 };
   bars.forEach((bar, i) => {
     const { p, abs } = bar;
-    const row = Math.floor(posOf(bar, i) / perRow);
-    const col = posOf(bar, i) % perRow;
-    const stave = new VF.Stave(4 + col * bw, 24 + row * ROW_H, bw);
-    if (col === 0) stave.addClef('percussion');
-    if (timeAt(abs, i)) stave.addTimeSignature(m.sig);
+    const left = (flow ? 0 : 4) + i * bw;
+    const stave = new VF.Stave(left, 24, bw);
+    if (!flow) stave.addClef('percussion').addTimeSignature(m.sig);
     stave.setContext(ctx).draw();
     // まとまりの名前（イントロ・サビなど）は、そのまとまりの最初の小節の左上に書く
     const label = labelAt(abs);
@@ -1354,8 +1366,36 @@ const drawBars = (bars, colorOf, perRow, timeAt, labelAt = () => null, m = meter
     });
     const timeline = [...xs].sort((a, b) => a[0] - b[0]);
     timeline.push([m.bar, stave.getNoteEndX() - 4]);
-    geom.bars.set(abs, { timeline, top: stave.getYForLine(0) - 22, bottom: stave.getYForLine(4) + 22 });
+    geom.bars.set(abs, { timeline, left, top: stave.getYForLine(0) - 22, bottom: stave.getYForLine(4) + 22 });
   });
+  // 縦線は小節線のところで飛ばず、次の小節の最初の音までなめらかにつなぐ
+  if (flow) bars.forEach(({ abs }) => {
+    const next = geom.bars.get(abs + 1);
+    const g = geom.bars.get(abs);
+    if (next) g.timeline[g.timeline.length - 1][1] = next.timeline[0][1];
+  });
+  if (f) {
+    if (keep !== null) f.view.scrollTo({ left: keep - geom.x0, behavior: 'instant' });
+    f.view.addEventListener('scroll', shiftMarks);
+  }
+  shiftMarks();
+};
+// 余分な音の印（楽譜の上に重ねた別の層）を、流した分だけずらす
+const shiftMarks = () => {
+  const on = !!geom?.view;
+  document.querySelector('.overlay').classList.toggle('flow', on);
+  $('marks').style.transform = on ? `translateX(${-geom.view.scrollLeft}px)` : '';
+};
+// 縦線を pass 小節目の slot に置き、曲ではその位置に合わせて楽譜を流す
+const placeHead = (pass, slot, bar, ease = 1) => {
+  const g = geom?.bars.get(pass);
+  const ph = $('playhead');
+  ph.hidden = !g;
+  if (!g) return;
+  if (geom.view) { Follow.scrollTo(geom.view, g.left + (slot / bar) * FLOW_BAR_W, ease); shiftMarks(); }
+  ph.style.left = `${slotToX(g, slot) - (geom.view ? geom.view.scrollLeft : 0)}px`;
+  ph.style.top = `${g.top}px`;
+  ph.style.height = `${g.bottom - g.top}px`;
 };
 
 const slotToX = (g, f) => {
@@ -1418,31 +1458,29 @@ const colorOf = (pass, slot, lane) => {
   return COLOR[t.result];
 };
 
-// 楽譜に見せる小節。パターンは今の1小節、曲はまとまりの中を「1段の小節数 × 2段」ずつ
-const perRowNow = () => ($('score').clientWidth >= 620 ? 2 : 1);
-const sheetNow = () => view ?? (settings.mode === 'song'
+// 楽譜に見せる小節。パターンは今の1小節。曲は全部の小節を横1段に並べる
+// （演奏中は描き直しを軽くするため、今の小節の1つ前から5つ先まで。終わりのない繰り返しも同じ）
+let mixSheet = null; // 元の曲を再生しているとき：{ 曲の頭からの小節の並び, displayPass }
+const sheetNow = () => mixSheet ?? view ?? (settings.mode === 'song'
   ? songSheet(curSong(), curStep())
   : { barAt: () => currentPattern(), sections: null });
-// 曲は2段を交互に使う：今の段を叩いているあいだ、もう一方の段に次の段を出しておく（先を読めるように）
 const windowBars = () => {
   const sh = sheetNow();
-  const cur = view ? view.displayPass : 0;
+  const cur = sh.displayPass ?? 0;
   const m = meterOf(sh.time);
-  if (!sh.sections) return { bars: [{ p: sh.barAt(cur), abs: cur }], perRow: 1, timeAt: (abs, i) => i === 0, m };
-  const per = perRowNow();
-  const row = Math.floor(cur / per);
-  // 段 r は上（偶数）か下（奇数）の決まった位置に出す。曲の最後で次の段が無いときは空ける
-  const rows = row % 2 === 0 ? [row, row + 1] : [row + 1, row];
-  const bars = rows.flatMap((r, ri) => Array.from({ length: per }, (_, i) => ({ abs: r * per + i, pos: ri * per + i })))
-    .filter(({ abs }) => abs < sh.passes)
-    .map(({ abs, pos }) => ({ p: sh.barAt(abs), abs, pos }));
-  return { bars, perRow: per, timeAt: (abs) => abs === 0, labelAt: (abs) => sh.sections.find((s) => s.start === abs)?.name, m };
+  if (!sh.sections) return { bars: [{ p: sh.barAt(cur), abs: cur }], flow: false, m };
+  const moving = run || mixSheet || !Number.isFinite(sh.passes);
+  const from = moving ? Math.max(0, cur - 1) : 0;
+  const to = moving ? Math.min(sh.passes, cur + 6) : sh.passes;
+  const bars = Array.from({ length: to - from }, (_, i) => ({ p: sh.barAt(from + i), abs: from + i }));
+  const at = (abs) => (sh.loopLen ? abs % sh.loopLen : abs);
+  return { bars, flow: true, labelAt: (abs) => sh.sections.find((x) => x.start === at(abs))?.name, m };
 };
 
 const renderMarks = () => {
   const box = $('marks');
   box.innerHTML = '';
-  if (!view || !geom || settings.mode === 'flash') return;
+  if (!view || mixSheet || !geom || settings.mode === 'flash') return;
   view.extras.forEach((e) => {
     const g = geom.bars.get(e.pass);
     if (!g) return;
@@ -1459,8 +1497,8 @@ const render = () => {
     if (flash) drawSingle($('score'), flash.inst, flash.color, 170, 150, true, true);
     geom = null;
   } else {
-    const { bars, perRow, timeAt, labelAt, m } = windowBars();
-    drawBars(bars, colorOf, perRow, timeAt, labelAt, m);
+    const { bars, flow, labelAt, m } = windowBars();
+    drawBars(bars, mixSheet ? () => null : colorOf, flow, labelAt, m);
   }
   renderMarks();
 };
@@ -1541,16 +1579,7 @@ const frame = () => {
       const sec = r.sections?.find((s) => pp >= s.start && pp < s.end);
       const where = `${pass + 1}${Number.isFinite(r.passes) ? ` / ${r.passes}` : ''} <small>小節目${sec ? `・${sec.name}` : ''}</small>`;
       setCount(r.demo ? (r.sections ? `♪ ${where}` : '♪ <small>お手本</small>') : where);
-      const g = geom?.bars.get(pass);
-      const ph = $('playhead');
-      if (g) {
-        ph.hidden = false;
-        ph.style.left = `${slotToX(g, pos % M.bar)}px`;
-        ph.style.top = `${g.top}px`;
-        ph.style.height = `${g.bottom - g.top}px`;
-      } else {
-        ph.hidden = true;
-      }
+      placeHead(pass, pos % M.bar, M.bar);
     } else {
       $('playhead').hidden = true;
     }
@@ -1627,6 +1656,8 @@ const startRun = async ({ demo = false, calib = false, assess = false } = {}) =>
   meter.reset();
   $('lapLine').textContent = run.loopLen ? '1回ごとの結果をここに出します' : '';
   ensureTargets(run, 0);
+  mixSheet = null;
+  geom = null; // 楽譜は頭から
   view = run;
   $('playProg').style.width = '0%';
   $('playScore').textContent = '–';
@@ -1702,7 +1733,7 @@ const cancelRun = () => {
     if (run.pausedAt) actx.resume().catch((e) => console.warn('音を出せません', e));
   }
   run = null;
-  view = null;
+  view = null; geom = null; mixSheet = null;
 };
 
 const judgeHit = (r, inst, tRaw) => {
@@ -1762,7 +1793,7 @@ const tendency = (mean) => (Math.abs(mean) < 10 ? 'ほぼぴったり' : mean < 
 
 const finishCalib = (r) => {
   const offs = r.targets.filter((x) => x.offset !== null).map((x) => x.offset);
-  view = null;
+  view = null; geom = null; mixSheet = null;
   render();
   if (offs.length < 8) {
     setFeedback('ng', `測れたのは${offs.length}回でした。8回以上叩けるように、もう一度測ってください。`);
@@ -1782,7 +1813,7 @@ const finishRun = () => {
   if (r.demo) {
     r.demoCtl?.done();
     if (r.pausedAt) actx.resume().catch((e) => console.warn('音を出せません', e));
-    view = null;
+    view = null; geom = null; mixSheet = null;
     render();
     return;
   }
@@ -1795,7 +1826,7 @@ const finishRun = () => {
   if (r.calib) { finishCalib(r); return; }
   const played = Math.max(0, Math.min(r.passes, Math.floor((nowC - b - r.m.count * r.s16 + w.good) / (r.m.bar * r.s16))));
   if (!r.targets.length) {
-    view = null;
+    view = null; geom = null; mixSheet = null;
     render();
     setFeedback('', '止めました');
     return;
@@ -1925,6 +1956,8 @@ const startWait = (sheet) => {
     targets: [], extras: [], made: new Set(), displayPass: 0, pass: 0, slot: -1, moment: null,
     firstTry: 0, moments: 0, lapMark: { moments: 0, firstTry: 0 }, startedAt: performance.now(), practice: true, demo: false, calib: false,
   };
+  mixSheet = null;
+  geom = null;
   view = run;
   meter.reset();
   $('lapLine').textContent = run.loopLen ? '1回ごとの結果をここに出します' : '';
@@ -1993,14 +2026,8 @@ const waitHit = (r, inst) => {
 const waitFrame = () => {
   const r = run;
   if (!r || !r.wait) return;
-  const g = geom?.bars.get(r.pass);
-  const ph = $('playhead');
-  if (g && r.slot >= 0) {
-    ph.hidden = false;
-    ph.style.left = `${slotToX(g, r.slot)}px`;
-    ph.style.top = `${g.top}px`;
-    ph.style.height = `${g.bottom - g.top}px`;
-  } else ph.hidden = true;
+  if (r.slot >= 0) placeHead(r.pass, r.slot, r.m.bar, 0.18); // 叩くたびに、次の位置へなめらかに動く
+  else $('playhead').hidden = true;
   r.raf = requestAnimationFrame(waitFrame);
 };
 const finishWait = () => {
@@ -2008,7 +2035,7 @@ const finishWait = () => {
   if (!r || !r.wait) return;
   stopTimers(r);
   run = null;
-  if (!r.moments) { view = null; render(); setFeedback('', '止めました'); return; }
+  if (!r.moments) { view = null; geom = null; mixSheet = null; render(); setFeedback('', '止めました'); return; }
   addDaily((performance.now() - r.startedAt) / 1000, r.pass, []);
   progress.bars += r.pass;
   save();
@@ -2101,7 +2128,7 @@ const quitAssess = () => {
   assessRun = null;
   $('assessBanner').hidden = true;
   if (run?.assess) cancelRun();
-  view = null;
+  view = null; geom = null; mixSheet = null;
   render();
   setFeedback('', '実力テストをやめました');
 };
@@ -2128,7 +2155,7 @@ const finishAssess = () => {
   progress.assess = Assess.push(progress.assess, { level, parts });
   save();
   renderAssessTile();
-  view = null;
+  view = null; geom = null; mixSheet = null;
   render();
   const si = Math.min(ASSESS_REC[level], STAGES.length - 1);
   Assess.show({
@@ -2338,13 +2365,43 @@ const closeSongMixer = () => {
 };
 const stopSongMixer = () => { if (songMixer) songMixer.mx.stop(); };
 const pauseSongMixer = () => { if (songMixer) songMixer.mx.pause(); };
+// 元の曲に合わせて楽譜を流す。楽譜のない所（有料の続き）では、縦線を消してそこで止まる
+const followMixer = (playing) => {
+  if (!playing || !songMixer || settings.mode !== 'song') return;
+  const { mx } = songMixer;
+  const song = curSong();
+  const m = meterOf(song.time);
+  const barNow = () => ((mx.position - mx.outLatency - song.stems.bar1) / song.stems.spb) * 4 / m.bar;
+  const sheet = { time: song.time, barAt: (i) => song.bars[i], passes: song.bars.length, sections: song.sections, displayPass: -1 };
+  Follow.start(() => (mx.playing && !run ? Math.max(0, barNow()) : null), (p) => {
+    const pass = Math.min(sheet.passes - 1, Math.floor(p));
+    if (mixSheet !== sheet || pass !== sheet.displayPass) { mixSheet = sheet; sheet.displayPass = pass; render(); }
+    if (p < sheet.passes) placeHead(pass, (p - pass) * m.bar, m.bar);
+    else $('playhead').hidden = true;
+    const sec = song.sections.find((x) => pass >= x.start && pass < x.end);
+    setCount(p < sheet.passes ? `♪ ${pass + 1} <small>小節目${sec ? `・${sec.name}` : ''}</small>` : song.locked ? '<small>ここから先の楽譜は有料版で見られます</small>' : '');
+  }, (last) => {
+    // 一時停止ならその場所のまま。停止・終わりなら、選んだ段階の表示に戻す
+    if (!run && last !== null && Math.abs(Math.max(0, barNow()) - last) < 0.25) return;
+    endMixSheet();
+  });
+};
+const endMixSheet = () => {
+  if (!mixSheet) return;
+  mixSheet = null;
+  if (run) return;
+  $('playhead').hidden = true;
+  setCount('');
+  geom = null;
+  render();
+};
 const syncSongMixer = () => {
   const song = settings.mode === 'song' ? curSong() : null;
   if (songMixer && song && songMixer.id === song.id) return;
   closeSongMixer();
   if (!song?.stems) return;
   $('songMixerBox').hidden = false;
-  songMixer = { id: song.id, mx: Mixer.create($('songMixer'), { id: song.id, ...song.stems, mine: 'drums' }) };
+  songMixer = { id: song.id, mx: Mixer.create($('songMixer'), { id: song.id, ...song.stems, mine: 'drums', onState: followMixer }) };
 };
 // 元の曲を再生したら、お手本は止める（2つの音を重ねない）
 $('songMixer').addEventListener('click', (e) => {
@@ -2436,7 +2493,7 @@ const selectPattern = (stage, pat) => {
   settings.stage = stage;
   settings.pat = pat;
   save();
-  view = null;
+  view = null; geom = null; mixSheet = null;
   $('result').hidden = true;
   setFeedback('', '');
   renderPatternBar();
@@ -2451,7 +2508,7 @@ const selectSong = (id, step) => {
   settings.song = id;
   settings.step = step;
   save();
-  view = null;
+  view = null; geom = null; mixSheet = null;
   $('result').hidden = true;
   setFeedback('', '');
   renderSongBars();
