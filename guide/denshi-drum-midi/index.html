@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電子ドラムをパソコンにつなぐ方法（USB・MIDI）と、反応しないときの確認｜ドラムトレーナー</title>
+<meta name="description" content="電子ドラムは、音源モジュールのUSB端子とパソコンをUSBケーブルでつなぎます。USB端子がない機種は、MIDI OUTとUSB-MIDIインターフェースを使います。設定と確認の手順を説明します。">
+<link rel="canonical" href="https://drum-trainer.habatakijuku.com/guide/denshi-drum-midi/">
+<meta property="og:title" content="電子ドラムをパソコンにつなぐ方法（USB・MIDI）と、反応しないときの確認">
+<meta property="og:description" content="電子ドラムは、音源モジュールのUSB端子とパソコンをUSBケーブルでつなぎます。USB端子がない機種は、MIDI OUTとUSB-MIDIインターフェースを使います。設定と確認の手順を説明します。">
+<meta property="og:url" content="https://drum-trainer.habatakijuku.com/guide/denshi-drum-midi/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="/guide/guide.css?v=1">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"電子ドラムをパソコンにつなぐ方法（USB・MIDI）と、反応しないときの確認","description":"電子ドラムは、音源モジュールのUSB端子とパソコンをUSBケーブルでつなぎます。USB端子がない機種は、MIDI OUTとUSB-MIDIインターフェースを使います。設定と確認の手順を説明します。","inLanguage":"ja","datePublished":"2026-12-08","dateModified":"2026-12-08","author":{"@type":"Organization","name":"羽ばたき塾","url":"https://habatakijuku.com/"},"publisher":{"@type":"Organization","name":"羽ばたき塾","url":"https://habatakijuku.com/"},"mainEntityOfPage":"https://drum-trainer.habatakijuku.com/guide/denshi-drum-midi/"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"音はどこから出しますか？","acceptedAnswer":{"@type":"Answer","text":"電子ドラムにつないだヘッドホンで聞くと、叩いた音の遅れがいちばん小さくなります。"}},{"@type":"Question","name":"iPadやiPhoneにつないで使えますか？","acceptedAnswer":{"@type":"Answer","text":"ドラムトレーナーのMIDI入力は、iPad・iPhoneでは使えません。画面のパッドで練習できます。"}},{"@type":"Question","name":"アコースティックドラムでも判定できますか？","acceptedAnswer":{"@type":"Answer","text":"マイクでの判定はしていません。ドラムトリガーと音源モジュールを付けてMIDIを送れれば使えます。"}}]}]}</script>
+</head>
+<body>
+<header><a href="/">ドラムトレーナー</a></header>
+<main>
+<nav class="crumb" aria-label="現在地"><a href="/">ホーム</a> › <a href="/guide/">練習ガイド</a> › 電子ドラムをパソコンにつなぐ方法</nav>
+<h1>電子ドラムをパソコンにつなぐ方法（USB・MIDI）と、反応しないときの確認</h1>
+<p class="date"><time datetime="2026-12-08">2026年12月8日</time>・羽ばたき塾</p>
+<p class="answer">電子ドラムの<b>音源モジュール（操作パネルのある本体）のUSB端子と、パソコンをUSBケーブルでつなぎます</b>。ブラウザで練習するだけなら、ChromeかEdgeでサイトを開き、MIDIを「許可」すれば使えます。</p>
+<h2>端子を確かめる</h2>
+<div class="tw"><table><tr><th>音源モジュールの端子</th><th>必要なもの</th></tr>
+<tr><td>USB（COMPUTER・TO HOSTなど）</td><td>端子に合うUSBケーブル。四角いType-Bが多い</td></tr>
+<tr><td>MIDI OUT（丸い5ピン）だけ</td><td>USB-MIDIインターフェース。電子ドラムのOUTを、インターフェースのINへ</td></tr>
+<tr><td>USBメモリー用の端子だけ</td><td>パソコンにはつなげない。MIDI OUTがあるか確かめる</td></tr></table></div>
+<h2>つなぎ方</h2>
+<ol><li>電源を切ってケーブルをつなぎ、電子ドラムの電源を入れる。</li>
+<li>ChromeかEdgeで<a href="/">ドラムトレーナー</a>を開く。</li>
+<li>MIDIの使用を聞かれたら「許可」を押す。</li>
+<li>スネア、キック、ハイハットを1つずつ叩き、画面の楽器が合っているか確かめる。</li>
+<li>「タイミングを測る」で、機材の遅れを補正する。</li></ol>
+<h2>違う楽器が反応するとき</h2>
+<p>電子ドラムは、パッドごとに番号（ノート番号）を送ります。メーカーや機種で番号が違うことがあるので、合わないときは設定の「MIDIの番号の割り当て」で直します。よく使われる番号は次のとおりです。</p>
+<div class="tw"><table><tr><th>楽器</th><th>番号</th></tr>
+<tr><td>キック</td><td>36</td></tr>
+<tr><td>スネア</td><td>38</td></tr>
+<tr><td>ハイハット（クローズ）</td><td>42</td></tr>
+<tr><td>ハイハット（オープン）</td><td>46</td></tr>
+<tr><td>ハイハット（ペダル）</td><td>44</td></tr>
+<tr><td>クラッシュ</td><td>49</td></tr>
+<tr><td>ライド</td><td>51</td></tr></table></div>
+<h2>まったく反応しないとき</h2>
+<ol><li>ブラウザのサイトの設定で「MIDIデバイス」を「許可」にして、再読み込みする。</li>
+<li>DAWなど、MIDIを使うほかのソフトを閉じる。</li>
+<li>データ通信に対応したUSBケーブルに替える。</li>
+<li>メーカーの公式サイトで、ドライバーが必要な機種か確かめる。</li></ol>
+<h2>よくある質問</h2>
+<dl>
+<dt>音はどこから出しますか？</dt><dd>電子ドラムにつないだヘッドホンで聞くと、叩いた音の遅れがいちばん小さくなります。</dd>
+<dt>iPadやiPhoneにつないで使えますか？</dt><dd>ドラムトレーナーのMIDI入力は、iPad・iPhoneでは使えません。画面のパッドで練習できます。</dd>
+<dt>アコースティックドラムでも判定できますか？</dt><dd>マイクでの判定はしていません。ドラムトリガーと音源モジュールを付けてMIDIを送れれば使えます。</dd>
+</dl>
+<div class="cta"><p>つないだら、ステージ1の「キックだけ」で反応を確かめてみてください。</p><a class="btn" href="/">無料で練習する</a><small>登録なしで始められます</small></div>
+<h2>ほかのガイド</h2>
+<ul><li><a href="/guide/drum-fu-yomikata/">ドラム譜の読み方</a></li>
+<li><a href="/guide/8beat/">8ビートの叩き方</a></li>
+<li><a href="/guide/rhythm-zure/">リズムがずれるときの直し方</a></li></ul>
+</main>
+<footer><a href="/">ドラムトレーナー</a>・<a href="/guide/">練習ガイド</a>・<a href="https://habatakijuku.com/">羽ばたき塾</a>・<a href="https://habatakijuku.com/legal/tokushoho.html">特定商取引法に基づく表記</a>・<a href="https://habatakijuku.com/legal/privacy.html">プライバシーポリシー</a></footer>
+</body>
+</html>
